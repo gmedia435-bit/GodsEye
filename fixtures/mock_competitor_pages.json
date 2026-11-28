@@ -1,0 +1,80 @@
+{
+  "_note": "[SAMPLE DATA - REPLACE WITH LIVE CRAWL OUTPUT]",
+  "pages": [
+    {
+      "url": "https://www.alpharoofingdallas.com",
+      "title": "Dallas Roof Repair & Replacement | Alpha Roofing & Restoration",
+      "meta_description": "Alpha Roofing offers expert roof repair and replacement in Dallas, TX. Free inspections. Call (214) 555-0101.",
+      "h1": "Trusted Roof Repair in Dallas, TX",
+      "h2s": ["Our Roofing Services", "Why Dallas Homeowners Choose Alpha", "Service Areas", "Get a Free Roof Inspection"],
+      "h3s": ["Roof Repair", "Roof Replacement", "Storm Damage", "Shingle Roofing", "Flat Roofing"],
+      "url_pattern": "/services/roof-repair-dallas-tx",
+      "keyword_counts": {
+        "title": {"roof repair": 1, "dallas": 1, "tx": 1},
+        "meta": {"roof repair": 1, "dallas": 1, "tx": 1},
+        "h1": {"roof repair": 1, "dallas": 1, "tx": 1},
+        "h2": {"roofing": 2, "dallas": 1},
+        "body": {"roof": 18, "roofing": 12, "dallas": 14, "tx": 8, "repair": 10, "replacement": 7},
+        "alt_text": {"roof": 3, "dallas": 2},
+        "footer": {"roof repair dallas": 1, "roofing contractor": 1}
+      },
+      "has_jsonld": true,
+      "jsonld_types": ["LocalBusiness", "RoofingContractor"],
+      "has_click_to_call": true,
+      "has_hero_form": true,
+      "has_reviews_block": true,
+      "has_faq_section": false,
+      "total_keyword_density_score": 62
+    },
+    {
+      "url": "https://www.dfwproroofers.com",
+      "title": "Roofing Company Dallas TX | DFW Pro Roofers",
+      "meta_description": "DFW Pro Roofers — #1 rated roofing company in Dallas. Roof repair, replacement, gutters. Call now.",
+      "h1": "Dallas Roofing Company",
+      "h2s": ["Roofing Services", "About Us", "Reviews", "Contact"],
+      "h3s": ["Residential Roofing", "Commercial Roofing", "Emergency Repairs"],
+      "url_pattern": "/dallas-roofing",
+      "keyword_counts": {
+        "title": {"roofing": 1, "dallas": 1, "tx": 1},
+        "meta": {"roofing": 2, "dallas": 1},
+        "h1": {"dallas": 1, "roofing": 1},
+        "h2": {"roofing": 1},
+        "body": {"roof": 10, "roofing": 15, "dallas": 9, "tx": 4, "repair": 5, "replacement": 4},
+        "alt_text": {"roofing": 2},
+        "footer": {"dallas roofing": 1}
+      },
+      "has_jsonld": false,
+      "jsonld_types": [],
+      "has_click_to_call": true,
+      "has_hero_form": false,
+      "has_reviews_block": true,
+      "has_faq_section": false,
+      "total_keyword_density_score": 47
+    },
+    {
+      "url": "https://www.texastoproofers.com",
+      "title": "Texas Top Roofing | Roof Repair Dallas",
+      "meta_description": "Quality roofing in Dallas. Texas Top Roofing LLC serves Dallas and surrounding areas.",
+      "h1": "Welcome to Texas Top Roofing",
+      "h2s": ["Our Services", "Contact Us"],
+      "h3s": [],
+      "url_pattern": "/",
+      "keyword_counts": {
+        "title": {"roofing": 1, "dallas": 1},
+        "meta": {"roofing": 1, "dallas": 1},
+        "h1": {"roofing": 1},
+        "h2": {},
+        "body": {"roof": 6, "roofing": 5, "dallas": 5, "tx": 2, "repair": 3},
+        "alt_text": {},
+        "footer": {}
+      },
+      "has_jsonld": false,
+      "jsonld_types": [],
+      "has_click_to_call": false,
+      "has_hero_form": false,
+      "has_reviews_block": false,
+      "has_faq_section": false,
+      "total_keyword_density_score": 23
+    }
+  ]
+}

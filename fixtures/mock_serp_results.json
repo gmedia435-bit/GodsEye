@@ -1,0 +1,39 @@
+{
+  "_note": "[SAMPLE DATA - REPLACE WITH LIVE API OUTPUT]",
+  "query": "{primary_service} {target_city}",
+  "competitors": [
+    {
+      "rank": 1,
+      "business_name": "Alpha Roofing & Restoration",
+      "website_url": "https://www.alpharoofingdallas.com",
+      "rating": 4.8,
+      "review_count": 312,
+      "review_velocity_flag": false,
+      "gbp_category": "Roofing contractor",
+      "address": "1234 Main St, Dallas, TX 75201",
+      "phone": "(214) 555-0101"
+    },
+    {
+      "rank": 2,
+      "business_name": "DFW Pro Roofers",
+      "website_url": "https://www.dfwproroofers.com",
+      "rating": 4.6,
+      "review_count": 489,
+      "review_velocity_flag": true,
+      "gbp_category": "Roofing contractor",
+      "address": "5678 Oak Ave, Dallas, TX 75202",
+      "phone": "(214) 555-0202"
+    },
+    {
+      "rank": 3,
+      "business_name": "Texas Top Roofing LLC",
+      "website_url": "https://www.texastoproofers.com",
+      "rating": 4.5,
+      "review_count": 198,
+      "review_velocity_flag": false,
+      "gbp_category": "Roofing contractor",
+      "address": "9012 Elm Blvd, Dallas, TX 75203",
+      "phone": "(214) 555-0303"
+    }
+  ]
+}

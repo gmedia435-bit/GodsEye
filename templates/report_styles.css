@@ -1,0 +1,351 @@
+/* GodsEye SEO Report — Pure White & Blue Executive Document CSS */
+@page {
+  size: letter;
+  margin: 0.65in 0.7in 0.7in 0.7in;
+}
+
+:root {
+  --blue-primary: #1d4ed8;
+  --blue-dark: #1e3a8a;
+  --blue-soft: #eff6ff;
+  --blue-border: #bfdbfe;
+  --text-main: #0f172a;
+  --text-muted: #475569;
+  --border: #e2e8f0;
+  --bg-tint: #f8fafc;
+  --red: #b91c1c;
+  --red-bg: #fef2f2;
+  --amber: #92400e;
+  --amber-bg: #fffbeb;
+  --green: #065f46;
+  --green-bg: #ecfdf5;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: 'Segoe UI', Arial, Helvetica, sans-serif;
+  font-size: 10.5pt;
+  line-height: 1.55;
+  color: var(--text-main);
+  background: #ffffff;
+}
+
+.page-break { page-break-after: always; }
+.no-break { page-break-inside: avoid; }
+
+/* ── Cover Page (Pure White & Blue) ───────────────────────── */
+.cover {
+  background: #ffffff;
+  color: var(--text-main);
+  padding: 40px 10px 20px 10px;
+  border-top: 6px solid var(--blue-primary);
+}
+.cover .brand-label {
+  font-size: 10pt;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--blue-primary);
+  margin-bottom: 36px;
+}
+.cover h1 {
+  font-size: 32pt;
+  font-weight: 800;
+  line-height: 1.12;
+  color: var(--blue-dark);
+  margin-bottom: 14px;
+}
+.cover .subtitle {
+  font-size: 13pt;
+  color: var(--text-muted);
+  margin-bottom: 36px;
+  line-height: 1.45;
+}
+.cover .health-badge {
+  display: inline-block;
+  background: var(--blue-soft);
+  border: 1.5px solid var(--blue-primary);
+  border-radius: 6px;
+  padding: 12px 18px;
+  color: var(--blue-dark);
+  font-size: 11.5pt;
+  font-weight: 700;
+  margin-bottom: 36px;
+}
+.cover .meta-grid {
+  width: 100%;
+  border-top: 1px solid var(--border);
+  padding-top: 24px;
+  margin-top: 16px;
+}
+.cover .meta-grid td {
+  padding: 8px 16px 8px 0;
+  border: none;
+  vertical-align: top;
+}
+.cover .meta-label {
+  font-size: 8pt;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+  font-weight: 700;
+  display: block;
+  margin-bottom: 2px;
+}
+.cover .meta-val {
+  font-size: 11pt;
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+/* ── Section Headers (White + Blue Accent) ────────────────── */
+.section-header {
+  border-bottom: 2.5px solid var(--blue-primary);
+  padding-bottom: 10px;
+  margin-bottom: 20px;
+}
+.section-header .section-number {
+  font-size: 8.5pt;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--blue-primary);
+  margin-bottom: 3px;
+}
+.section-header h2 {
+  font-size: 18pt;
+  font-weight: 700;
+  color: var(--blue-dark);
+}
+
+.page-content {
+  padding: 6px 0;
+}
+
+/* ── Score Block ──────────────────────────────────────────── */
+.score-block {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  background: var(--blue-soft);
+  border: 1px solid var(--blue-border);
+  border-radius: 8px;
+  padding: 20px;
+  margin-bottom: 20px;
+}
+.score-circle {
+  width: 82px;
+  height: 82px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-size: 20pt;
+  font-weight: 800;
+  color: #ffffff;
+  background: var(--blue-primary);
+}
+.score-circle.critical { background: #dc2626; }
+.score-circle.poor { background: #ea580c; }
+.score-circle.fair { background: #d97706; }
+.score-circle.good { background: #059669; }
+.score-circle.strong { background: var(--blue-primary); }
+
+/* ── Tables ───────────────────────────────────────────────── */
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: 18px;
+  font-size: 9.5pt;
+}
+thead tr {
+  background: var(--blue-primary);
+  color: #ffffff;
+}
+thead th {
+  padding: 9px 12px;
+  text-align: left;
+  font-weight: 600;
+  font-size: 8.5pt;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+tbody tr:nth-child(even) { background: var(--bg-tint); }
+tbody td {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+
+/* ── Badges ───────────────────────────────────────────────── */
+.badge {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 4px;
+  font-size: 7.5pt;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.badge-high { background: var(--red-bg); color: var(--red); border: 1px solid #fecaca; }
+.badge-medium { background: var(--amber-bg); color: var(--amber); border: 1px solid #fde68a; }
+.badge-win { background: var(--blue-soft); color: var(--blue-dark); border: 1px solid var(--blue-border); }
+
+/* ── Gap / Win Cards ──────────────────────────────────────── */
+.gap-card {
+  border: 1px solid var(--border);
+  border-left: 4px solid #dc2626;
+  background: #ffffff;
+  padding: 12px 16px;
+  margin-bottom: 12px;
+  border-radius: 0 6px 6px 0;
+}
+.gap-card.medium { border-left-color: #d97706; }
+.win-card {
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--blue-primary);
+  background: #ffffff;
+  padding: 12px 16px;
+  margin-bottom: 10px;
+  border-radius: 0 6px 6px 0;
+}
+.gap-card h4, .win-card h4 {
+  font-size: 10pt;
+  font-weight: 700;
+  color: var(--text-main);
+  margin-bottom: 4px;
+}
+.gap-card p, .win-card p { font-size: 9.5pt; color: var(--text-muted); }
+.gap-card .action {
+  margin-top: 8px;
+  font-size: 9pt;
+  font-weight: 600;
+  color: var(--blue-dark);
+  padding: 5px 10px;
+  background: var(--blue-soft);
+  border-radius: 4px;
+  display: inline-block;
+}
+
+/* ── Architecture Tree ────────────────────────────────────── */
+.arch-tree {
+  font-family: 'Consolas', 'Courier New', monospace;
+  font-size: 9.5pt;
+  line-height: 1.75;
+  background: var(--bg-tint);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 16px;
+}
+.arch-tree .tier-1 { font-weight: 700; color: var(--blue-dark); }
+.arch-tree .tier-2 { margin-left: 18px; color: var(--text-main); }
+.arch-tree .tier-3 { margin-left: 38px; color: var(--text-muted); font-size: 9pt; }
+.arch-tree .gbp-tag {
+  font-size: 7.5pt;
+  background: var(--blue-primary);
+  color: #ffffff;
+  border-radius: 3px;
+  padding: 1px 6px;
+  margin-left: 6px;
+  font-family: 'Segoe UI', Arial, sans-serif;
+}
+.arch-tree .batch-tag {
+  font-size: 7.5pt;
+  background: #e2e8f0;
+  color: var(--text-main);
+  border-radius: 3px;
+  padding: 1px 6px;
+  margin-left: 6px;
+  font-family: 'Segoe UI', Arial, sans-serif;
+}
+
+/* ── Code / Schema Block (Clean White/Light Tint) ─────────── */
+.code-block {
+  background: var(--bg-tint);
+  color: var(--text-main);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--blue-primary);
+  border-radius: 4px;
+  padding: 14px 16px;
+  font-family: 'Consolas', 'Courier New', monospace;
+  font-size: 8.5pt;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+  margin-bottom: 16px;
+}
+
+/* ── Checklist ────────────────────────────────────────────── */
+.checklist { list-style: none; padding: 0; }
+.checklist li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 9.5pt;
+}
+.checklist li .check-box {
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  border: 1.5px solid var(--blue-primary);
+  border-radius: 2px;
+  margin-top: 3px;
+  flex-shrink: 0;
+}
+
+/* ── Rollout Timeline ─────────────────────────────────────── */
+.timeline { display: flex; gap: 0; margin-bottom: 20px; }
+.timeline-phase {
+  flex: 1;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-right: none;
+  background: #ffffff;
+}
+.timeline-phase:first-child { border-radius: 6px 0 0 6px; }
+.timeline-phase:last-child { border-right: 1px solid var(--border); border-radius: 0 6px 6px 0; }
+.timeline-phase .phase-label {
+  font-size: 8pt;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--blue-primary);
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+.timeline-phase h4 { font-size: 11pt; font-weight: 700; color: var(--blue-dark); margin-bottom: 8px; }
+.timeline-phase ul { font-size: 9pt; color: var(--text-muted); padding-left: 16px; }
+.timeline-phase ul li { margin-bottom: 3px; }
+
+/* ── Location Page Blueprint ──────────────────────────────── */
+.blueprint-section {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+  margin-bottom: 14px;
+  background: #ffffff;
+}
+.blueprint-section .bp-header {
+  background: var(--blue-soft);
+  color: var(--blue-dark);
+  border-bottom: 1px solid var(--blue-border);
+  padding: 8px 14px;
+  font-size: 8.5pt;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.blueprint-section .bp-body { padding: 14px; font-size: 9.5pt; line-height: 1.55; }
+
+/* ── Footer ───────────────────────────────────────────────── */
+.report-footer {
+  margin-top: 28px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  font-size: 8.5pt;
+  color: var(--text-muted);
+  text-align: center;
+}

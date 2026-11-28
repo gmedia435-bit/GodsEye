@@ -1,0 +1,461 @@
+"""
+tools/render_report.py
+Stage E: Render a concise, 4-5 page executive audit report (HTML, Markdown, PDF).
+Pure white & blue consulting document format — readable in under 5 minutes.
+Technical deliverables (JSON-LD schemas, XML sitemap, Location Page copy) are
+saved as separate files in output/ rather than bloating the client PDF.
+"""
+import html as html_mod
+import subprocess
+import sys
+from datetime import date
+from pathlib import Path
+from typing import Any
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import config
+
+TEMPLATES_DIR = Path(__file__).resolve().parent.parent / "templates"
+OUTPUT_DIR = Path(config.OUTPUT_DIR)
+
+
+def render_report(
+    business_name: str,
+    primary_service: str,
+    target_city: str,
+    state_or_region: str,
+    website_url: str,
+    gbp_url: str,
+    stage_a: dict[str, Any],
+    stage_b: list[dict[str, Any]],
+    stage_c: dict[str, Any],
+    stage_d: dict[str, Any],
+    schema_lb: dict[str, Any],
+    schema_faq: dict[str, Any],
+    location_page: dict[str, Any],
+    sitemap_xml: str,
+    brand_name: str = "GodsEye",
+) -> dict[str, str]:
+    """Renders the concise 4-5 page executive audit report."""
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+
+    gap_analysis = stage_c.get("gap_analysis", {})
+    benchmark = stage_c.get("benchmark", {})
+    health_score = gap_analysis.get("health_score", 0)
+    health_label = gap_analysis.get("health_label", "Unknown")
+
+    score_class = health_label.lower() if health_label.lower() in [
+        "critical", "poor", "fair", "good", "strong"
+    ] else "poor"
+
+    competitors = stage_a.get("competitors", [])
+
+    css_path = TEMPLATES_DIR / "report_styles.css"
+    css = css_path.read_text(encoding="utf-8") if css_path.exists() else ""
+
+    ctx = {
+        "brand_name": brand_name,
+        "report_date": date.today().strftime("%B %d, %Y"),
+        "business_name": business_name,
+        "primary_service": primary_service,
+        "target_city": target_city,
+        "state_or_region": state_or_region,
+        "website_url": website_url or "No website provided",
+        "gbp_url": gbp_url or "Not provided",
+        "health_score": health_score,
+        "health_label": health_label,
+        "score_class": score_class,
+        "competitors": competitors,
+        "competitor_pages": stage_b,
+        "gaps": gap_analysis.get("gaps", []),
+        "wins": gap_analysis.get("wins", []),
+        "benchmark": benchmark,
+        "is_greenfield": gap_analysis.get("is_greenfield", False),
+        "prospect_page": stage_c.get("prospect_page", {}),
+        "architecture": stage_d,
+        "arch_pages": stage_d.get("pages", []),
+        "rollout_batches": stage_d.get("rollout_batches", {}),
+        "location_page": location_page,
+        "css": css,
+        "mock_warning": stage_a.get("mock", False),
+    }
+
+    html = _build_html(ctx)
+
+    html_path = OUTPUT_DIR / "audit_report.html"
+    html_path.write_text(html, encoding="utf-8")
+    print(f"  -> HTML saved: {html_path}")
+
+    md = _build_markdown_summary(ctx)
+    md_path = OUTPUT_DIR / "audit_report.md"
+    md_path.write_text(md, encoding="utf-8")
+    print(f"  -> Markdown saved: {md_path}")
+
+    pdf_path = OUTPUT_DIR / "audit_report.pdf"
+    pdf_generated = False
+    try:
+        from weasyprint import HTML as WP_HTML
+        WP_HTML(string=html, base_url=str(OUTPUT_DIR)).write_pdf(str(pdf_path))
+        print(f"  -> PDF saved: {pdf_path}")
+        pdf_generated = True
+    except Exception as e:
+        print(f"  [!] WeasyPrint unavailable ({e}); trying headless browser PDF fallback...")
+        pdf_generated = _fallback_browser_pdf(html_path, pdf_path)
+
+    return {
+        "html": str(html_path),
+        "markdown": str(md_path),
+        "pdf": str(pdf_path) if pdf_generated else "PDF generation failed - see HTML output",
+    }
+
+
+def _fallback_browser_pdf(html_path: Path, pdf_path: Path) -> bool:
+    """Fallback PDF generation using Microsoft Edge or Google Chrome headless on Windows."""
+    candidates = [
+        r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+        r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+        r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+        r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
+    ]
+    browser = next((p for p in candidates if Path(p).exists()), None)
+    if not browser:
+        print("  [!] No Edge/Chrome found for PDF fallback.")
+        return False
+
+    try:
+        cmd = [
+            browser,
+            "--headless=new",
+            "--disable-gpu",
+            "--no-pdf-header-footer",
+            f"--print-to-pdf={pdf_path.resolve()}",
+            html_path.resolve().as_uri(),
+        ]
+        subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60)
+        if pdf_path.exists() and pdf_path.stat().st_size > 0:
+            print(f"  -> PDF saved (via headless browser): {pdf_path}")
+            return True
+    except Exception as ex:
+        print(f"  [!] Headless browser PDF error: {ex}")
+    return False
+
+
+def _build_markdown_summary(ctx: dict[str, Any]) -> str:
+    gaps = ctx["gaps"]
+    wins = ctx["wins"]
+    high_gaps = [g for g in gaps if g.get("severity") == "HIGH"]
+    batches = ctx["rollout_batches"]
+
+    lines = [
+        f"# {ctx['brand_name']} — Local SEO Audit Brief",
+        f"**Client:** {ctx['business_name']}  ",
+        f"**Service:** {ctx['primary_service']}  ",
+        f"**Market:** {ctx['target_city']}, {ctx['state_or_region']}  ",
+        f"**Date:** {ctx['report_date']}  ",
+        f"**SEO Health Score:** {ctx['health_score']}% — {ctx['health_label']}",
+        "",
+        "## Top Local Competitors",
+        "",
+    ]
+
+    for c in ctx["competitors"]:
+        lines.append(
+            f"- **#{c.get('rank', '?')} {c.get('business_name', 'N/A')}** — "
+            f"Rating: {c.get('rating', 'N/A')} ({c.get('review_count', 0)} reviews) | {c.get('website_url', '')}"
+        )
+
+    lines += ["", "## Top Opportunities", ""]
+    for gap in high_gaps:
+        lines.append(f"- **{gap['category']}:** {gap['detail']} -> *{gap.get('action', '')}*")
+
+    lines += ["", "## Passing Elements", ""]
+    for win in wins:
+        lines.append(f"- **{win['category']}:** {win['detail']}")
+
+    lines += ["", "## Launch Pages (Batch 1)", ""]
+    for slug in batches.get("1", []):
+        lines.append(f"- `{slug}`")
+
+    return "\n".join(lines)
+
+
+def _build_html(ctx: dict[str, Any]) -> str:
+    """Build a crisp 4-5 page executive brief (Pure White & Blue)."""
+    gaps = ctx["gaps"]
+    wins = ctx["wins"]
+    high_gaps = [g for g in gaps if g.get("severity") == "HIGH"]
+    medium_gaps = [g for g in gaps if g.get("severity") == "MEDIUM"]
+    competitors = ctx["competitors"]
+    comp_pages = ctx["competitor_pages"]
+    batches = ctx["rollout_batches"]
+    arch_pages = ctx["arch_pages"]
+
+    mock_banner = ""
+    if ctx.get("mock_warning"):
+        mock_banner = """
+        <div style="background:#fffbeb;border:1px solid #f59e0b;padding:8px 14px;text-align:center;
+                    font-weight:600;font-size:9pt;color:#92400e;margin-bottom:14px;">
+          [SAMPLE DATA - OFFLINE FALLBACK] Live search was unavailable; sample competitor placeholders were used.
+        </div>"""
+
+    comp_rows = ""
+    for c in competitors:
+        w_url = c.get("website_url", "") or "No website"
+        w_cell = f'<a href="{html_mod.escape(w_url)}">{html_mod.escape(w_url[:42])}</a>' if w_url.startswith("http") else html_mod.escape(w_url)
+        rev_val = c.get("review_count", 0)
+        rev_text = f"{rev_val:,}" if isinstance(rev_val, int) and rev_val > 0 else "See GBP"
+        comp_rows += f"""
+        <tr>
+          <td>#{c.get('rank','?')}</td>
+          <td><strong>{html_mod.escape(str(c.get('business_name','N/A')))}</strong></td>
+          <td>{html_mod.escape(str(c.get('rating','N/A')))}</td>
+          <td>{rev_text}</td>
+          <td>{w_cell}</td>
+        </tr>"""
+
+    comp_audit_rows = ""
+    what_competitors_do_right = []
+    for cp in comp_pages:
+        pd = cp.get("page_data", cp)
+        bname = str(cp.get("business_name", pd.get("url", ""))[:28])
+        score = pd.get("total_keyword_score", pd.get("total_keyword_density_score", 0))
+        jsonld = "Yes" if pd.get("has_jsonld") else "No"
+        ctc = "Yes" if pd.get("has_click_to_call") else "No"
+        form = "Yes" if pd.get("has_hero_form") else "No"
+        reviews = "Yes" if pd.get("has_reviews_block") else "No"
+        title_str = html_mod.escape(str(pd.get("title", "") or "N/A")[:48])
+        h1_str = html_mod.escape(str(pd.get("h1", "") or "N/A")[:40])
+        comp_audit_rows += f"""
+        <tr>
+          <td><strong>{html_mod.escape(bname)}</strong></td>
+          <td style="font-size:8.5pt">{title_str}</td>
+          <td style="font-size:8.5pt">{h1_str}</td>
+          <td style="text-align:center">{score}</td>
+          <td style="text-align:center">{jsonld}</td>
+          <td style="text-align:center">{ctc}</td>
+          <td style="text-align:center">{form}</td>
+          <td style="text-align:center">{reviews}</td>
+        </tr>"""
+        rights = []
+        if pd.get("has_click_to_call"):
+            rights.append("click-to-call phone link")
+        if pd.get("has_hero_form"):
+            rights.append("lead capture form")
+        if pd.get("has_jsonld"):
+            rights.append("structured data schema")
+        if pd.get("has_reviews_block"):
+            rights.append("customer reviews on page")
+        if rights:
+            what_competitors_do_right.append(f"<li><strong>{html_mod.escape(bname)}:</strong> Uses {', '.join(rights)}.</li>")
+
+    what_right_html = (
+        f"<ul style='padding-left:18px;font-size:9.5pt;color:#334155'>{''.join(what_competitors_do_right)}</ul>"
+        if what_competitors_do_right
+        else "<p style='font-size:9.5pt;color:#475569'>Top competitors have minimal on-page optimization, creating an immediate opening to outrank them.</p>"
+    )
+
+    gap_cards = ""
+    for gap in (high_gaps + medium_gaps)[:6]:
+        cls = "gap-card" if gap.get("severity") == "HIGH" else "gap-card medium"
+        badge_cls = "badge-high" if gap.get("severity") == "HIGH" else "badge-medium"
+        action_html = f'<div class="action">Opportunity: {html_mod.escape(gap.get("action",""))}</div>' if gap.get("action") else ""
+        gap_cards += f"""
+        <div class="{cls} no-break">
+          <h4>{html_mod.escape(gap['category'])} <span class="badge {badge_cls}">{html_mod.escape(gap.get('severity',''))}</span></h4>
+          <p>{html_mod.escape(gap['detail'])}</p>
+          {action_html}
+        </div>"""
+
+    win_cards = ""
+    for win in wins[:4]:
+        win_cards += f"""
+        <div class="win-card no-break">
+          <h4>{html_mod.escape(win['category'])} <span class="badge badge-win">Pass</span></h4>
+          <p>{html_mod.escape(win['detail'])}</p>
+        </div>"""
+
+    def _arch_tree_html(pages):
+        lines = []
+        for p in pages[:10]:
+            pt = p.get("page_type", "")
+            slug = html_mod.escape(p.get("slug", ""))
+            title = html_mod.escape(p.get("title", "")[:58])
+            gbp = '<span class="gbp-tag">GBP</span>' if p.get("gbp_mapped") else ""
+            batch = f'<span class="batch-tag">Batch {p.get("batch",1)}</span>'
+            if pt == "homepage":
+                lines.append(f'<div class="tier-1">[HOME] {slug} &mdash; {title} {gbp} {batch}</div>')
+            elif pt in ("macro_service", "location_hub", "location"):
+                lines.append(f'<div class="tier-2">{slug} &mdash; {title} {gbp} {batch}</div>')
+            elif pt == "cluster":
+                lines.append(f'<div class="tier-3">{slug} &mdash; {title} {batch}</div>')
+        return "\n".join(lines)
+
+    arch_html = _arch_tree_html(arch_pages)
+    phase_30 = batches.get("1", [])
+    phase_60 = batches.get("2", [])
+    phase_90 = batches.get("3", [])
+
+    def batch_list(slugs):
+        return "".join(f"<li>{html_mod.escape(s)}</li>" for s in slugs[:5])
+
+    pp = ctx.get("prospect_page", {})
+    pp_title = html_mod.escape(pp.get("title", "") or "No title found")
+    pp_h1 = html_mod.escape(pp.get("h1", "") or "No H1 found")
+    pp_score = pp.get("total_keyword_score", 0)
+    benchmark_score = ctx["benchmark"].get("benchmark_target_score", 60)
+
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{html_mod.escape(ctx['brand_name'])} — Local SEO Audit: {html_mod.escape(ctx['business_name'])}</title>
+<style>{ctx['css']}</style>
+</head>
+<body>
+
+{mock_banner}
+
+<!-- PAGE 1: EXECUTIVE SUMMARY -->
+<div class="page-content">
+  <div style="border-top:5px solid #1d4ed8;padding-top:16px;margin-bottom:20px;">
+    <div style="font-size:9pt;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:#1d4ed8;">
+      {html_mod.escape(ctx['brand_name'])} &mdash; Local Search &amp; Competitor Brief
+    </div>
+    <h1 style="font-size:24pt;font-weight:800;color:#1e3a8a;margin:6px 0 4px 0;">
+      {html_mod.escape(ctx['business_name'])}
+    </h1>
+    <p style="font-size:11pt;color:#475569;">
+      {html_mod.escape(ctx['primary_service'].title())} &bull; {html_mod.escape(ctx['target_city'])}, {html_mod.escape(ctx['state_or_region'])} &bull; {html_mod.escape(ctx['report_date'])}
+    </p>
+  </div>
+
+  <div class="score-block no-break">
+    <div class="score-circle {ctx['score_class']}">{ctx['health_score']}%</div>
+    <div>
+      <h3 style="font-size:13pt;font-weight:700;color:#1e3a8a;margin-bottom:4px">
+        {html_mod.escape(ctx['health_label'])} &mdash; Local SEO Health Score
+      </h3>
+      <p style="color:#334155;font-size:9.5pt">
+        Website audited: <strong>{html_mod.escape(ctx['website_url'])}</strong><br>
+        We identified <strong>{len(high_gaps)} high-impact gaps</strong> and <strong>{len(wins)} passing elements</strong> compared to top local competitors in {html_mod.escape(ctx['target_city'])}.
+      </p>
+    </div>
+  </div>
+
+  <div style="background:#f8fafc;border:1px solid #e2e8f0;border-left:4px solid #1d4ed8;border-radius:4px;padding:12px 16px;margin-bottom:18px;">
+    <h4 style="font-size:10.5pt;color:#1e3a8a;margin-bottom:4px">Google Reviews &amp; Map Pack Opportunity</h4>
+    <p style="font-size:9.5pt;color:#334155">
+      Businesses with fewer than 100 Google reviews lose high-intent Map Pack calls to established competitors.
+      Pairing consistent review requests (aiming for steady monthly review velocity) with a properly structured
+      service + city website page is the fastest way to capture top-3 local visibility and increase inbound calls.
+    </p>
+  </div>
+
+  <h3 style="margin-bottom:10px;font-size:11.5pt;color:#1e3a8a">Top 3 Revenue Opportunities</h3>
+  {''.join(f'<div class="gap-card no-break"><h4>{html_mod.escape(g["category"])}</h4><p>{html_mod.escape(g["detail"])}</p><div class="action">Opportunity: {html_mod.escape(g.get("action",""))}</div></div>' for g in high_gaps[:3])}
+</div>
+<div class="page-break"></div>
+
+<!-- PAGE 2: COMPETITOR RESEARCH & WHAT THEY ARE DOING RIGHT -->
+<div class="page-content">
+  <div class="section-header">
+    <div class="section-number">Page 2</div>
+    <h2>Local Competitor Research ({html_mod.escape(ctx['target_city'])})</h2>
+  </div>
+  <p style="margin-bottom:12px;color:#475569;font-size:9.5pt">
+    Top local businesses appearing for <strong>"{html_mod.escape(ctx['primary_service'])} {html_mod.escape(ctx['target_city'])}, {html_mod.escape(ctx['state_or_region'])}"</strong>.
+  </p>
+  <table>
+    <thead>
+      <tr><th>Rank</th><th>Business</th><th>Rating</th><th>Reviews</th><th>Website</th></tr>
+    </thead>
+    <tbody>{comp_rows}</tbody>
+  </table>
+
+  <h3 style="margin:14px 0 8px;color:#1e3a8a;font-size:11pt">Competitor Page Performance</h3>
+  <table>
+    <thead>
+      <tr><th>Competitor</th><th>Title Tag</th><th>H1</th><th>KW</th><th>Schema</th><th>CTC</th><th>Form</th><th>Reviews</th></tr>
+    </thead>
+    <tbody>{comp_audit_rows}</tbody>
+  </table>
+  <p style="font-size:8pt;color:#64748b;margin-bottom:14px">
+    KW = Target Keyword Score | CTC = Click-to-Call | Form = Lead Form | Schema = Structured Data
+  </p>
+
+  <div class="no-break" style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:6px;padding:14px;">
+    <h4 style="font-size:10.5pt;color:#1e3a8a;margin-bottom:6px">What Top Competitors Are Doing Right</h4>
+    {what_right_html}
+  </div>
+</div>
+<div class="page-break"></div>
+
+<!-- PAGE 3: YOUR WEBSITE AUDIT & OPPORTUNITIES -->
+<div class="page-content">
+  <div class="section-header">
+    <div class="section-number">Page 3</div>
+    <h2>Your Website Performance &amp; Opportunities</h2>
+  </div>
+  <div class="no-break" style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:12px 16px;margin-bottom:16px">
+    <table style="margin-bottom:0">
+      <tr><td style="width:26%;font-weight:600">Audited URL</td><td>{html_mod.escape(ctx['website_url'])}</td></tr>
+      <tr><td style="font-weight:600">Current Title Tag</td><td>{pp_title}</td></tr>
+      <tr><td style="font-weight:600">Current H1 Heading</td><td>{pp_h1}</td></tr>
+      <tr><td style="font-weight:600">Keyword Score</td><td>{pp_score} <span style="color:#64748b">(Target benchmark: {benchmark_score})</span></td></tr>
+    </table>
+  </div>
+
+  <h3 style="margin-bottom:8px;color:#1e3a8a;font-size:11pt">Gaps Holding Back Rankings &amp; Calls</h3>
+  {gap_cards if gap_cards else '<p style="color:#065f46;font-weight:600">No critical gaps found.</p>'}
+
+  {f'<h3 style="margin:14px 0 8px;color:#1e3a8a;font-size:11pt">What Is Already Working</h3>{win_cards}' if win_cards else ''}
+</div>
+<div class="page-break"></div>
+
+<!-- PAGE 4: SITE STRUCTURE & 90-DAY ACTION PLAN -->
+<div class="page-content">
+  <div class="section-header">
+    <div class="section-number">Page 4</div>
+    <h2>Recommended Site Structure &amp; Action Plan</h2>
+  </div>
+  <p style="margin-bottom:10px;color:#475569;font-size:9.5pt">
+    Recommended page hierarchy (every service and location page links back to the Homepage to build local authority):
+  </p>
+  <div class="arch-tree" style="margin-bottom:18px;">
+    {arch_html}
+  </div>
+
+  <h3 style="margin-bottom:8px;color:#1e3a8a;font-size:11pt">90-Day Rollout Plan</h3>
+  <div class="timeline">
+    <div class="timeline-phase">
+      <div class="phase-label">Days 1&ndash;30</div>
+      <h4>Foundation &amp; Launch</h4>
+      <ul>{batch_list(phase_30)}</ul>
+    </div>
+    <div class="timeline-phase">
+      <div class="phase-label">Days 31&ndash;60</div>
+      <h4>City Expansion</h4>
+      <ul>{batch_list(phase_60) if phase_60 else '<li>Track rankings &amp; calls</li>'}</ul>
+    </div>
+    <div class="timeline-phase">
+      <div class="phase-label">Days 61&ndash;90</div>
+      <h4>Neighborhood Proof</h4>
+      <ul>{batch_list(phase_90) if phase_90 else '<li>Add local job stories</li>'}</ul>
+    </div>
+  </div>
+
+  <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:6px;padding:12px 14px;font-size:9pt;color:#1e3a8a;">
+    <strong>Included Technical Deliverables:</strong> Ready-to-publish Location Page Copy (<code>location_page_blueprint.md</code>),
+    LocalBusiness &amp; FAQPage JSON-LD Schema scripts (<code>.jsonld</code>), and Search Console XML Sitemap (<code>sitemap.xml</code>)
+    are packaged alongside this report.
+  </div>
+
+  <div class="report-footer">
+    Prepared by {html_mod.escape(ctx['brand_name'])} &mdash; {html_mod.escape(ctx['report_date'])} |
+    Confidential &mdash; Prepared for {html_mod.escape(ctx['business_name'])}
+  </div>
+</div>
+
+</body>
+</html>"""

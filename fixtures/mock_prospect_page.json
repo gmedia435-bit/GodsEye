@@ -1,0 +1,28 @@
+{
+  "_note": "[SAMPLE DATA - REPLACE WITH LIVE CRAWL OUTPUT]",
+  "url": "https://www.prospect-example.com",
+  "title": "Home | ABC Roofing",
+  "meta_description": "ABC Roofing - Quality roofing services.",
+  "h1": "Welcome Home",
+  "h2s": ["Our Services", "About Us", "Contact"],
+  "h3s": [],
+  "url_pattern": "/",
+  "keyword_counts": {
+    "title": {},
+    "meta": {"roofing": 1},
+    "h1": {},
+    "h2": {},
+    "body": {"roof": 3, "roofing": 2, "repair": 1},
+    "alt_text": {},
+    "footer": {}
+  },
+  "has_jsonld": false,
+  "jsonld_types": [],
+  "has_click_to_call": false,
+  "has_hero_form": false,
+  "has_reviews_block": false,
+  "has_faq_section": false,
+  "total_keyword_density_score": 7,
+  "missing_pages": ["service page", "location page", "about page"],
+  "weak_elements": ["generic H1", "no click-to-call", "no hero form", "no JSON-LD", "no reviews block"]
+}

@@ -1,0 +1,10 @@
+.env
+.venv/
+__pycache__/
+*.pyc
+output/*.html
+output/*.md
+output/*.pdf
+output/*.xml
+output/*.jsonld
+.pytest_cache/
