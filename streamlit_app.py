@@ -171,6 +171,11 @@ with st.sidebar:
     gbp_url = st.text_input("Google Business Profile URL (optional)", placeholder="https://maps.google.com/...")
     gbp_count = st.number_input("Number of GBP Locations", min_value=1, max_value=20, value=1, step=1)
     brand_name = st.text_input("Agency / Brand Name", value=config.BRAND_NAME or "GodsEye")
+    enable_geo_grid = st.checkbox(
+        "Include 3x3 Proximity Geo-Grid",
+        value=True,
+        help="Runs 9 localized Google Maps checks around the target area (uses SerpApi).",
+    )
 
     # ── Optional Keys Expander in Sidebar (if not using Streamlit Secrets) ──
     with st.expander("API Keys (Optional)", expanded=not bool(config.SERPAPI_KEY or config.SERPER_API_KEY)):
@@ -237,6 +242,8 @@ if run_btn:
             "primary_service": primary_service,
             "target_city": target_city,
             "state_or_region": state_or_region,
+            "business_name": business_name,
+            "gbp_url": gbp_url or "",
         })
 
         progress_bar.progress(50, text="Auditing competitor websites and keyword positioning...")
@@ -280,6 +287,7 @@ if run_btn:
             stage_b=stage_b,
             stage_c=stage_c,
             stage_d=stage_d,
+            enable_geo_grid=enable_geo_grid,
         )
 
         elapsed = round(time.time() - start_time, 1)
@@ -422,8 +430,74 @@ if st.session_state.get("audit_done"):
                 })
             st.dataframe(pd.DataFrame(b_data), use_container_width=True, hide_index=True)
 
+        # ── GBP Categories, Review Keywords & 3x3 Geo-Grid ──────────────────
+        gbp_audit = stage_a.get("gbp_audit", {})
+        if gbp_audit:
+            st.markdown("<br>", unsafe_allow_html=True)
+            st.markdown("#### Google Business Profile Category Audit")
+            gbp_rows = [{
+                "Business": f"{inp['business_name']} (You)",
+                "Primary Category": gbp_audit.get("client_primary", "Not detected"),
+                "Secondary Categories": ", ".join(gbp_audit.get("client_secondary", [])) or "None detected",
+            }]
+            for gc in gbp_audit.get("competitors", []):
+                gbp_rows.append({
+                    "Business": f"#{gc.get('rank', '?')} {gc.get('business_name', '')}",
+                    "Primary Category": gc.get("primary_category", "N/A"),
+                    "Secondary Categories": ", ".join(gc.get("secondary_categories", [])) or "None listed",
+                })
+            st.dataframe(pd.DataFrame(gbp_rows), use_container_width=True, hide_index=True)
+            if gbp_audit.get("recommendation"):
+                st.info(gbp_audit["recommendation"])
+
+        rev_insights = stage_a.get("review_insights", {})
+        if rev_insights:
+            st.markdown("<br>", unsafe_allow_html=True)
+            st.markdown("#### Review Keyword & Sentiment Analysis")
+            st.write(rev_insights.get("sentiment_gap", ""))
+            if rev_insights.get("review_request_template"):
+                st.markdown("**Ready-to-Send Customer Review Request SMS:**")
+                st.code(rev_insights["review_request_template"], language="text")
+
+        geo_grid = stage_a.get("geo_grid", {})
+        if geo_grid.get("enabled") and geo_grid.get("cells"):
+            st.markdown("<br>", unsafe_allow_html=True)
+            st.markdown(f"#### 3x3 Local Proximity Geo-Grid ({geo_grid.get('spacing_miles', 2.0):.0f}-Mile Radius)")
+            st.caption(geo_grid.get("summary", ""))
+            cells = geo_grid["cells"]
+            for row_idx in range(3):
+                cols = st.columns(3)
+                for col_idx in range(3):
+                    cell = cells[row_idx * 3 + col_idx]
+                    r_val = cell.get("rank")
+                    bg = "#ecfdf5" if (r_val and r_val <= 3) else ("#fffbeb" if (r_val and r_val <= 10) else "#fef2f2")
+                    fg = "#065f46" if (r_val and r_val <= 3) else ("#92400e" if (r_val and r_val <= 10) else "#b91c1c")
+                    cols[col_idx].markdown(
+                        f"<div style='background:{bg};color:{fg};border:1px solid #cbd5e1;border-radius:6px;"
+                        f"padding:10px;text-align:center;margin-bottom:8px;'>"
+                        f"<div style='font-size:0.75rem;font-weight:700'>{cell['label']}</div>"
+                        f"<div style='font-size:1.3rem;font-weight:800'>{cell['rank_display']}</div>"
+                        f"</div>",
+                        unsafe_allow_html=True,
+                    )
+
     # ── Tab 2: Website Gaps & Opportunities ─────────────────────────────────
     with tab2:
+        opp_brief = stage_a.get("opportunity_brief", {})
+        if opp_brief:
+            st.markdown(f"#### {opp_brief.get('headline', 'Missed Local Job Opportunities')}")
+            st.write(opp_brief.get("opening_diagnosis", ""))
+            for b in opp_brief.get("bottlenecks", []):
+                st.markdown(
+                    f"<div class='opp-card'>"
+                    f"<div class='card-title'>{b.get('title', '')}</div>"
+                    f"<p class='card-detail'>{b.get('impact', '')}</p>"
+                    f"<div class='card-action'>Fix: {b.get('fix', '')}</div>"
+                    f"</div>",
+                    unsafe_allow_html=True,
+                )
+            st.divider()
+
         st.markdown("#### Opportunities to Outrank Competitors & Capture More Calls")
         col_g, col_w = st.columns([3, 2])
 

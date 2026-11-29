@@ -21,6 +21,9 @@ from tools.llm_copy import (
     generate_service_description,
     generate_faqs_copy,
 )
+from tools.review_analysis import analyze_reviews
+from tools.geo_grid import run_geo_grid
+from tools.opportunity_brief import generate_opportunity_brief
 from tools.render_report import render_report
 import config
 
@@ -38,6 +41,7 @@ def run_stage_e(
     stage_b: list[dict[str, Any]],
     stage_c: dict[str, Any],
     stage_d: dict[str, Any],
+    enable_geo_grid: bool = True,
 ) -> dict[str, Any]:
     """
     Generates all deliverables:
@@ -130,7 +134,52 @@ def run_stage_e(
     loc_path.write_text(loc_md, encoding="utf-8")
     print(f"     Location page blueprint saved: {loc_path}")
 
-    print("  -> Rendering 20-page audit report...")
+    print("  -> Running review keyword extraction, geo-grid scan & opportunity brief...")
+    competitors = stage_a.get("competitors", [])
+    client_gbp = stage_a.get("client_gbp", {})
+    gbp_audit = stage_a.get("gbp_audit", {})
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        fut_rev = pool.submit(
+            analyze_reviews,
+            competitors,
+            client_gbp,
+            primary_service,
+            target_city,
+            business_name,
+        )
+        fut_grid = pool.submit(
+            run_geo_grid,
+            business_name,
+            primary_service,
+            target_city,
+            state_or_region,
+            client_gbp,
+            competitors,
+            2.0,
+            enable_geo_grid,
+        )
+        review_insights = fut_rev.result()
+        geo_grid = fut_grid.result()
+
+    opportunity_brief = generate_opportunity_brief(
+        business_name=business_name,
+        primary_service=primary_service,
+        target_city=target_city,
+        state_or_region=state_or_region,
+        competitors=competitors,
+        gap_analysis=stage_c.get("gap_analysis", {}),
+        gbp_audit=gbp_audit,
+        review_insights=review_insights,
+        geo_grid=geo_grid,
+    )
+
+    # Attach to stage_a so UI consumers (e.g. Streamlit) can inspect them
+    stage_a["review_insights"] = review_insights
+    stage_a["geo_grid"] = geo_grid
+    stage_a["opportunity_brief"] = opportunity_brief
+
+    print("  -> Rendering audit report...")
     report_paths = render_report(
         business_name=business_name,
         primary_service=primary_service,
@@ -147,6 +196,10 @@ def run_stage_e(
         location_page=location_page,
         sitemap_xml=sitemap_xml,
         brand_name=brand_name,
+        gbp_audit=gbp_audit,
+        review_insights=review_insights,
+        geo_grid=geo_grid,
+        opportunity_brief=opportunity_brief,
     )
 
     return {

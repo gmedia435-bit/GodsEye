@@ -92,3 +92,40 @@ def test_schema_and_sitemap_validation():
     xml_str = generate_sitemap(arch["pages"], "https://www.abcroofing.com", batch_filter=1)
     ok_sm, err_sm = validate_sitemap_xml(xml_str)
     assert ok_sm, err_sm
+
+
+def test_gbp_categories_reviews_geogrid_and_opportunity_brief():
+    from tools.fetch_competitors import fetch_client_gbp, compare_gbp_categories
+    from tools.review_analysis import analyze_reviews
+    from tools.geo_grid import run_geo_grid
+    from tools.opportunity_brief import generate_opportunity_brief
+
+    comp_res = fetch_competitors("plumbing", "Chicago", "IL")
+    competitors = comp_res["competitors"]
+    client_gbp = fetch_client_gbp("Windy City Plumbing", "plumbing", "Chicago", "IL")
+    assert client_gbp["found"] is True
+
+    gbp_audit = compare_gbp_categories(client_gbp, competitors)
+    assert len(gbp_audit["missing_categories"]) > 0
+
+    rev = analyze_reviews(competitors, client_gbp, "plumbing", "Chicago", "Windy City Plumbing")
+    assert rev["competitor_reviews_analyzed"] > 0
+    assert "review_request_template" in rev and len(rev["review_request_template"]) > 20
+
+    grid = run_geo_grid("Windy City Plumbing", "plumbing", "Chicago", "IL", client_gbp, competitors)
+    assert grid["enabled"] is True
+    assert len(grid["cells"]) == 9
+
+    brief = generate_opportunity_brief(
+        business_name="Windy City Plumbing",
+        primary_service="plumbing",
+        target_city="Chicago",
+        state_or_region="IL",
+        competitors=competitors,
+        gap_analysis={"health_score": 45, "gaps": []},
+        gbp_audit=gbp_audit,
+        review_insights=rev,
+        geo_grid=grid,
+    )
+    assert len(brief["bottlenecks"]) == 3
+    assert "$" not in str(brief)

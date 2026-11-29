@@ -40,6 +40,9 @@ def fetch_competitors(
       - source: "serpapi" | "serper" | "duckduckgo" | "fallback"
       - query: search query used
     """
+    if config.MOCK_MODE:
+        return _dynamic_fallback(primary_service, target_city, state_or_region)
+
     # 1. Try SerpApi (Google Maps Engine)
     if config.SERPAPI_KEY:
         try:
@@ -69,6 +72,24 @@ def fetch_competitors(
     return _dynamic_fallback(primary_service, target_city, state_or_region)
 
 
+def _extract_attributes(place: dict[str, Any]) -> list[str]:
+    """Flatten SerpApi extensions / service_options into readable attribute strings."""
+    attrs: list[str] = []
+    for ext in place.get("extensions", []) or []:
+        if isinstance(ext, dict):
+            for vals in ext.values():
+                if isinstance(vals, list):
+                    attrs.extend(str(v) for v in vals if v)
+        elif isinstance(ext, str):
+            attrs.append(ext)
+    svc_opts = place.get("service_options", {})
+    if isinstance(svc_opts, dict):
+        for k, v in svc_opts.items():
+            if v is True:
+                attrs.append(k.replace("_", " ").title())
+    return list(dict.fromkeys(attrs))
+
+
 def _live_serpapi(service: str, city: str, state: str) -> dict[str, Any]:
     """Fetch top competitors from SerpApi Google Maps Engine."""
     query = f"{service} {city} {state}"
@@ -92,6 +113,9 @@ def _live_serpapi(service: str, city: str, state: str) -> dict[str, Any]:
         review_count = place.get("reviews", 0)
         velocity_flag = review_count > 250 and rating < 4.7
         website = place.get("website", "")
+        primary_cat = place.get("type", service.title())
+        all_types = place.get("types", []) or []
+        secondary_cats = [t for t in all_types if t and t.lower() != str(primary_cat).lower()]
         competitors.append({
             "rank": i,
             "business_name": place.get("title", ""),
@@ -99,7 +123,12 @@ def _live_serpapi(service: str, city: str, state: str) -> dict[str, Any]:
             "rating": rating,
             "review_count": review_count,
             "review_velocity_flag": velocity_flag,
-            "gbp_category": place.get("type", service.title()),
+            "gbp_category": primary_cat,
+            "secondary_categories": secondary_cats,
+            "attributes": _extract_attributes(place),
+            "data_id": place.get("data_id", ""),
+            "place_id": place.get("place_id", ""),
+            "gps_coordinates": place.get("gps_coordinates", {}),
             "address": place.get("address", f"{city}, {state}"),
             "phone": place.get("phone", ""),
         })
@@ -131,6 +160,12 @@ def _live_serper(service: str, city: str, state: str) -> dict[str, Any]:
         rating = place.get("rating", 0.0)
         review_count = place.get("ratingCount", 0)
         velocity_flag = review_count > 300 and rating < 4.7
+        primary_cat = place.get("category", service.title())
+        all_types = place.get("types", []) or []
+        secondary_cats = [t for t in all_types if t and t.lower() != str(primary_cat).lower()]
+        gps = {}
+        if place.get("latitude") and place.get("longitude"):
+            gps = {"latitude": place["latitude"], "longitude": place["longitude"]}
         competitors.append({
             "rank": i,
             "business_name": place.get("title", ""),
@@ -138,7 +173,12 @@ def _live_serper(service: str, city: str, state: str) -> dict[str, Any]:
             "rating": rating,
             "review_count": review_count,
             "review_velocity_flag": velocity_flag,
-            "gbp_category": place.get("category", service.title()),
+            "gbp_category": primary_cat,
+            "secondary_categories": secondary_cats,
+            "attributes": [],
+            "data_id": place.get("cid", ""),
+            "place_id": place.get("placeId", ""),
+            "gps_coordinates": gps,
             "address": place.get("address", f"{city}, {state}"),
             "phone": place.get("phoneNumber", ""),
         })
@@ -216,6 +256,11 @@ def _live_duckduckgo(service: str, city: str, state: str) -> dict[str, Any]:
             "review_count": 0,
             "review_velocity_flag": False,
             "gbp_category": service.title(),
+            "secondary_categories": [],
+            "attributes": [],
+            "data_id": "",
+            "place_id": "",
+            "gps_coordinates": {},
             "address": f"{city}, {state}",
             "phone": "",
         })
@@ -245,6 +290,11 @@ def _dynamic_fallback(service: str, city: str, state: str) -> dict[str, Any]:
                 "review_count": 215,
                 "review_velocity_flag": False,
                 "gbp_category": svc_title,
+                "secondary_categories": [f"Emergency {svc_title}", f"{svc_title} Contractor", "Home Improvement Service"],
+                "attributes": ["Online estimates", "Onsite services"],
+                "data_id": "",
+                "place_id": "",
+                "gps_coordinates": {"latitude": 41.8781, "longitude": -87.6298},
                 "address": f"{city}, {state}",
                 "phone": "",
             },
@@ -256,6 +306,11 @@ def _dynamic_fallback(service: str, city: str, state: str) -> dict[str, Any]:
                 "review_count": 340,
                 "review_velocity_flag": True,
                 "gbp_category": svc_title,
+                "secondary_categories": [f"Emergency {svc_title}", "Service Establishment"],
+                "attributes": ["Online estimates"],
+                "data_id": "",
+                "place_id": "",
+                "gps_coordinates": {"latitude": 41.8850, "longitude": -87.6350},
                 "address": f"{city}, {state}",
                 "phone": "",
             },
@@ -267,6 +322,11 @@ def _dynamic_fallback(service: str, city: str, state: str) -> dict[str, Any]:
                 "review_count": 128,
                 "review_velocity_flag": False,
                 "gbp_category": svc_title,
+                "secondary_categories": [f"{svc_title} Contractor"],
+                "attributes": ["Onsite services"],
+                "data_id": "",
+                "place_id": "",
+                "gps_coordinates": {"latitude": 41.8700, "longitude": -87.6200},
                 "address": f"{city}, {state}",
                 "phone": "",
             },
@@ -275,4 +335,199 @@ def _dynamic_fallback(service: str, city: str, state: str) -> dict[str, Any]:
         "source": "fallback",
         "query": f"{service} {city} {state}",
         "_note": f"[SAMPLE DATA - OFFLINE FALLBACK for {city_slug}/{svc_slug}]",
+    }
+
+
+def fetch_client_gbp(
+    business_name: str,
+    primary_service: str,
+    target_city: str,
+    state_or_region: str,
+    gbp_url: str = "",
+) -> dict[str, Any]:
+    """
+    Look up the client's own Google Business Profile via SerpApi or Serper
+    to extract their primary/secondary categories, attributes, reviews, and coordinates.
+    """
+    if config.MOCK_MODE:
+        return {
+            "found": True,
+            "business_name": business_name,
+            "rating": 4.3,
+            "review_count": 24,
+            "gbp_category": primary_service.title(),
+            "secondary_categories": [],
+            "attributes": [],
+            "data_id": "",
+            "place_id": "",
+            "gps_coordinates": {"latitude": 41.8781, "longitude": -87.6298},
+            "address": f"{target_city}, {state_or_region}",
+            "phone": "",
+            "source": "fallback",
+            "mock": True,
+        }
+
+    query = f"{business_name} {target_city} {state_or_region}"
+
+    if config.SERPAPI_KEY:
+        try:
+            params = {
+                "engine": "google_maps",
+                "q": query,
+                "api_key": config.SERPAPI_KEY,
+                "hl": "en",
+                "gl": "us",
+            }
+            with httpx.Client(timeout=20) as client:
+                resp = client.get(config.SERPAPI_ENDPOINT, params=params)
+                resp.raise_for_status()
+                data = resp.json()
+
+            # SerpApi returns either place_results (single exact match) or local_results (list)
+            place = data.get("place_results")
+            if not place:
+                results = data.get("local_results", [])
+                place = results[0] if results else None
+
+            if place:
+                primary_cat = place.get("type", primary_service.title())
+                all_types = place.get("types", []) or []
+                secondary_cats = [t for t in all_types if t and t.lower() != str(primary_cat).lower()]
+                return {
+                    "found": True,
+                    "business_name": place.get("title", business_name),
+                    "rating": place.get("rating", 0.0),
+                    "review_count": place.get("reviews", 0),
+                    "gbp_category": primary_cat,
+                    "secondary_categories": secondary_cats,
+                    "attributes": _extract_attributes(place),
+                    "data_id": place.get("data_id", ""),
+                    "place_id": place.get("place_id", ""),
+                    "gps_coordinates": place.get("gps_coordinates", {}),
+                    "address": place.get("address", f"{target_city}, {state_or_region}"),
+                    "phone": place.get("phone", ""),
+                    "source": "serpapi",
+                    "mock": False,
+                }
+        except Exception as e:
+            print(f"  [!] Client GBP lookup via SerpApi failed ({e})")
+
+    if config.SERPER_API_KEY:
+        try:
+            headers = {"X-API-KEY": config.SERPER_API_KEY, "Content-Type": "application/json"}
+            with httpx.Client(timeout=15) as client:
+                resp = client.post(
+                    config.SERPER_ENDPOINT,
+                    headers=headers,
+                    json={"q": query, "gl": "us", "hl": "en", "num": 5},
+                )
+                resp.raise_for_status()
+                data = resp.json()
+            places = data.get("places", [])
+            if places:
+                place = places[0]
+                primary_cat = place.get("category", primary_service.title())
+                all_types = place.get("types", []) or []
+                secondary_cats = [t for t in all_types if t and t.lower() != str(primary_cat).lower()]
+                gps = {}
+                if place.get("latitude") and place.get("longitude"):
+                    gps = {"latitude": place["latitude"], "longitude": place["longitude"]}
+                return {
+                    "found": True,
+                    "business_name": place.get("title", business_name),
+                    "rating": place.get("rating", 0.0),
+                    "review_count": place.get("ratingCount", 0),
+                    "gbp_category": primary_cat,
+                    "secondary_categories": secondary_cats,
+                    "attributes": [],
+                    "data_id": place.get("cid", ""),
+                    "place_id": place.get("placeId", ""),
+                    "gps_coordinates": gps,
+                    "address": place.get("address", f"{target_city}, {state_or_region}"),
+                    "phone": place.get("phoneNumber", ""),
+                    "source": "serper",
+                    "mock": False,
+                }
+        except Exception as e:
+            print(f"  [!] Client GBP lookup via Serper failed ({e})")
+
+    return {
+        "found": False,
+        "business_name": business_name,
+        "rating": 0.0,
+        "review_count": 0,
+        "gbp_category": "Not detected",
+        "secondary_categories": [],
+        "attributes": [],
+        "data_id": "",
+        "place_id": "",
+        "gps_coordinates": {},
+        "address": f"{target_city}, {state_or_region}",
+        "phone": "",
+        "source": "none",
+        "mock": False,
+    }
+
+
+def compare_gbp_categories(
+    client_gbp: dict[str, Any],
+    competitors: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """
+    Compare client's primary/secondary GBP categories and attributes against top 3 competitors.
+    """
+    client_primary = client_gbp.get("gbp_category", "Not detected")
+    client_sec = client_gbp.get("secondary_categories", []) or []
+    client_all_lower = {c.lower() for c in ([client_primary] + client_sec) if c and c != "Not detected"}
+
+    comp_sec_counts: dict[str, int] = {}
+    comp_attr_counts: dict[str, int] = {}
+    comp_rows = []
+
+    for c in competitors:
+        c_prim = c.get("gbp_category", "")
+        c_secs = c.get("secondary_categories", []) or []
+        c_attrs = c.get("attributes", []) or []
+        comp_rows.append({
+            "rank": c.get("rank", "?"),
+            "business_name": c.get("business_name", ""),
+            "primary_category": c_prim,
+            "secondary_categories": c_secs,
+            "attributes": c_attrs,
+        })
+        for cat in [c_prim] + c_secs:
+            if cat:
+                comp_sec_counts[cat] = comp_sec_counts.get(cat, 0) + 1
+        for attr in c_attrs:
+            if attr:
+                comp_attr_counts[attr] = comp_attr_counts.get(attr, 0) + 1
+
+    missing_categories = [
+        cat for cat, _ in sorted(comp_sec_counts.items(), key=lambda x: -x[1])
+        if cat.lower() not in client_all_lower
+    ]
+
+    client_attrs_lower = {a.lower() for a in (client_gbp.get("attributes", []) or [])}
+    missing_attributes = [
+        attr for attr, _ in sorted(comp_attr_counts.items(), key=lambda x: -x[1])
+        if attr.lower() not in client_attrs_lower
+    ]
+
+    if missing_categories:
+        rec = (
+            f"Add these secondary categories to your Google Business Profile to match top-ranking "
+            f"competitor relevance: {', '.join(missing_categories[:5])}."
+        )
+    else:
+        rec = "Your GBP categories align with top local competitors. Focus on adding service attributes and weekly GBP posts."
+
+    return {
+        "client_found": client_gbp.get("found", False),
+        "client_primary": client_primary,
+        "client_secondary": client_sec,
+        "client_attributes": client_gbp.get("attributes", []) or [],
+        "competitors": comp_rows,
+        "missing_categories": missing_categories[:6],
+        "missing_attributes": missing_attributes[:6],
+        "recommendation": rec,
     }

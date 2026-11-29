@@ -340,6 +340,50 @@ tbody td {
 }
 .blueprint-section .bp-body { padding: 14px; font-size: 9.5pt; line-height: 1.55; }
 
+/* ── Opportunity / Bottleneck Cards ──────────────────────── */
+.bottleneck-card {
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--blue-primary);
+  border-radius: 0 6px 6px 0;
+  padding: 11px 14px;
+  margin-bottom: 10px;
+}
+.bottleneck-card h4 { font-size: 10pt; font-weight: 700; color: var(--blue-dark); margin-bottom: 3px; }
+.bottleneck-card p { font-size: 9pt; color: var(--text-muted); margin-bottom: 4px; }
+.bottleneck-card .fix-line { font-size: 8.5pt; font-weight: 600; color: var(--blue-primary); }
+
+/* ── 3x3 Geo-Grid Heatmap ────────────────────────────────── */
+.grid-heatmap {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  max-width: 340px;
+  margin: 10px 0 14px 0;
+}
+.grid-cell {
+  border-radius: 6px;
+  padding: 10px 6px;
+  text-align: center;
+  border: 1px solid var(--border);
+}
+.grid-cell .cell-lbl { font-size: 7.5pt; font-weight: 700; text-transform: uppercase; opacity: 0.8; }
+.grid-cell .cell-rank { font-size: 13pt; font-weight: 800; margin-top: 2px; }
+.grid-top3 { background: #ecfdf5; border-color: #6ee7b7; color: #065f46; }
+.grid-mid  { background: #fffbeb; border-color: #fcd34d; color: #92400e; }
+.grid-low  { background: #fef2f2; border-color: #fca5a5; color: #b91c1c; }
+.grid-out  { background: #f1f5f9; border-color: #cbd5e1; color: #475569; }
+
+.template-box {
+  background: #f8fafc;
+  border: 1px dashed #94a3b8;
+  border-radius: 6px;
+  padding: 12px 14px;
+  font-size: 9pt;
+  color: #1e293b;
+  margin-top: 8px;
+}
+
 /* ── Footer ───────────────────────────────────────────────── */
 .report-footer {
   margin-top: 28px;

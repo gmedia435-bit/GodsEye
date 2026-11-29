@@ -35,6 +35,7 @@ from pipeline.stage_e_deliverables import run_stage_e
 @click.option("--gbp", "-g", default="", help="Google Business Profile URL or ID (optional)")
 @click.option("--gbp-count", default=1, help="Number of GBPs (default 1)")
 @click.option("--brand", default="", help="White-label brand name for the report")
+@click.option("--no-geo-grid", is_flag=True, default=False, help="Skip 3x3 proximity geo-grid scan")
 def main(
     business_name: str,
     service: str,
@@ -44,8 +45,9 @@ def main(
     gbp: str,
     gbp_count: int,
     brand: str,
+    no_geo_grid: bool,
 ):
-    """GodsEye Local SEO Audit Engine — generates a 20-page audit report + deliverables."""
+    """GodsEye Local SEO Audit Engine — generates an executive audit report + deliverables."""
     start = time.time()
 
     brand_name = brand or config.BRAND_NAME or "GodsEye"
@@ -56,6 +58,8 @@ def main(
         "primary_service": service,
         "target_city": city,
         "state_or_region": state,
+        "business_name": business_name,
+        "gbp_url": gbp,
     })
 
     stage_b = run_stage_b(
@@ -95,6 +99,7 @@ def main(
         stage_b=stage_b,
         stage_c=stage_c,
         stage_d=stage_d,
+        enable_geo_grid=not no_geo_grid,
     )
 
     elapsed = round(time.time() - start, 1)
