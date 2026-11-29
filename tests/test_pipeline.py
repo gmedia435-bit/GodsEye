@@ -129,3 +129,15 @@ def test_gbp_categories_reviews_geogrid_and_opportunity_brief():
     )
     assert len(brief["bottlenecks"]) == 3
     assert "$" not in str(brief)
+
+    from tools.pagespeed import audit_mobile_pagespeed
+    from tools.nap_check import check_nap_consistency
+
+    psi = audit_mobile_pagespeed("https://example.com", competitors)
+    assert psi["client"]["available"] is True
+    assert psi["top_competitor"]["lcp_display"] == "1.9s"
+
+    nap = check_nap_consistency(
+        "Windy City Plumbing", "Chicago", "IL", client_gbp, {"url": "https://example.com", "footer_text": ""}
+    )
+    assert len(nap["directories"]) == 4

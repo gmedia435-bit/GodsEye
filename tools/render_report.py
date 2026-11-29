@@ -38,6 +38,8 @@ def render_report(
     gbp_audit: dict[str, Any] | None = None,
     review_insights: dict[str, Any] | None = None,
     geo_grid: dict[str, Any] | None = None,
+    pagespeed: dict[str, Any] | None = None,
+    nap_check: dict[str, Any] | None = None,
     opportunity_brief: dict[str, Any] | None = None,
 ) -> dict[str, str]:
     """Renders the concise 4-5 page executive audit report."""
@@ -85,6 +87,8 @@ def render_report(
         "gbp_audit": gbp_audit or stage_a.get("gbp_audit", {}),
         "review_insights": review_insights or stage_a.get("review_insights", {}),
         "geo_grid": geo_grid or stage_a.get("geo_grid", {}),
+        "pagespeed": pagespeed or stage_a.get("pagespeed", {}),
+        "nap_check": nap_check or stage_a.get("nap_check", {}),
         "opportunity_brief": opportunity_brief or stage_a.get("opportunity_brief", {}),
     }
 
@@ -195,10 +199,31 @@ def _build_markdown_summary(ctx: dict[str, Any]) -> str:
 
     gbp_audit = ctx.get("gbp_audit", {})
     if gbp_audit:
-        lines += ["", "## GBP Category Audit", f"- **Client Primary:** {gbp_audit.get('client_primary', 'N/A')}"]
+        lines += ["", "## GBP Category & Attribute Audit", f"- **Client Primary:** {gbp_audit.get('client_primary', 'N/A')}"]
         missing_c = gbp_audit.get("missing_categories", [])
         if missing_c:
             lines.append(f"- **Missing Secondary Categories:** {', '.join(missing_c)}")
+        missing_a = gbp_audit.get("missing_attributes", [])
+        if missing_a:
+            lines.append(f"- **Missing GBP Attributes:** {', '.join(missing_a)}")
+
+    psi = ctx.get("pagespeed", {})
+    if psi:
+        c_psi = psi.get("client", {})
+        comp_psi = psi.get("top_competitor", {})
+        lines += [
+            "",
+            "## Mobile Page Speed & Core Web Vitals",
+            f"- **Your Mobile Score / LCP:** {c_psi.get('performance_score', 'N/A')}/100 ({c_psi.get('lcp_display', 'N/A')})",
+            f"- **Top Competitor ({comp_psi.get('business_name', 'Competitor')}) Score / LCP:** {comp_psi.get('performance_score', 'N/A')}/100 ({comp_psi.get('lcp_display', 'N/A')})",
+            f"- **Assessment:** {psi.get('warning', '')}",
+        ]
+
+    nap = ctx.get("nap_check", {})
+    if nap:
+        lines += ["", "## NAP Consistency & Directory Citations", f"- **Website vs. GBP Phone:** {nap.get('website_phone_status', 'N/A')}"]
+        for d in nap.get("directories", []):
+            lines.append(f"- **{d.get('directory', '')}:** {d.get('status', '')} — {d.get('note', '')}")
 
     rev = ctx.get("review_insights", {})
     if rev:
@@ -369,17 +394,30 @@ def _build_html(ctx: dict[str, Any]) -> str:
     gbp_comp_rows = ""
     for gc in gbp_audit.get("competitors", []):
         secs = ", ".join(gc.get("secondary_categories", [])[:4]) or "None listed"
+        attrs = ", ".join(gc.get("attributes", [])[:4]) or "None listed"
         gbp_comp_rows += f"""
         <tr>
-          <td>#{gc.get('rank', '?')} {html_mod.escape(str(gc.get('business_name', ''))[:28])}</td>
+          <td>#{gc.get('rank', '?')} {html_mod.escape(str(gc.get('business_name', ''))[:26])}</td>
           <td><strong>{html_mod.escape(str(gc.get('primary_category', 'N/A')))}</strong></td>
           <td style="font-size:8.5pt">{html_mod.escape(secs)}</td>
+          <td style="font-size:8pt">{html_mod.escape(attrs)}</td>
         </tr>"""
     client_secs = ", ".join(gbp_audit.get("client_secondary", [])[:4]) or "None detected"
+    client_attrs = ", ".join(gbp_audit.get("client_attributes", [])[:4]) or "None detected"
     missing_cats = gbp_audit.get("missing_categories", [])
+    missing_attrs = gbp_audit.get("missing_attributes", [])
+    gbp_rec_parts = []
+    if missing_cats:
+        gbp_rec_parts.append(
+            f"<strong>Missing Secondary Categories:</strong> {', '.join(html_mod.escape(c) for c in missing_cats)}"
+        )
+    if missing_attrs:
+        gbp_rec_parts.append(
+            f"<strong>Missing GBP Attributes:</strong> {', '.join(html_mod.escape(a) for a in missing_attrs)}"
+        )
     missing_cats_html = (
-        f"<strong>Recommended Secondary Categories to Add:</strong> {', '.join(html_mod.escape(c) for c in missing_cats)}"
-        if missing_cats
+        "<br>".join(gbp_rec_parts)
+        if gbp_rec_parts
         else html_mod.escape(gbp_audit.get("recommendation", ""))
     )
 
@@ -411,6 +449,71 @@ def _build_html(ctx: dict[str, Any]) -> str:
         </div>"""
     else:
         geo_grid_section = ""
+
+    # ── Feature #5: Mobile Page Speed & Core Web Vitals ──────────────────────
+    psi = ctx.get("pagespeed", {}) or {}
+    c_psi = psi.get("client", {}) or {}
+    comp_psi = psi.get("top_competitor", {}) or {}
+    pagespeed_section = ""
+    if psi:
+        c_score = c_psi.get("performance_score")
+        comp_score = comp_psi.get("performance_score")
+        pagespeed_section = f"""
+        <div class="no-break" style="margin-top:14px;margin-bottom:16px;">
+          <h3 style="margin-bottom:6px;color:#1e3a8a;font-size:11pt">Mobile Page Speed &amp; Core Web Vitals</h3>
+          <table>
+            <thead>
+              <tr><th>Site</th><th>Mobile Score</th><th>LCP (Main Load)</th><th>FCP</th><th>CLS (Layout Shift)</th></tr>
+            </thead>
+            <tbody>
+              <tr style="background:#eff6ff">
+                <td><strong>{html_mod.escape(ctx['business_name'])} (You)</strong></td>
+                <td><strong>{c_score if c_score is not None else 'N/A'}/100</strong></td>
+                <td><strong>{html_mod.escape(str(c_psi.get('lcp_display', 'N/A')))}</strong></td>
+                <td>{html_mod.escape(str(c_psi.get('fcp_display', 'N/A')))}</td>
+                <td>{html_mod.escape(str(c_psi.get('cls_display', 'N/A')))}</td>
+              </tr>
+              <tr>
+                <td>{html_mod.escape(str(comp_psi.get('business_name', 'Top Competitor'))[:28])}</td>
+                <td>{comp_score if comp_score is not None else 'N/A'}/100</td>
+                <td>{html_mod.escape(str(comp_psi.get('lcp_display', 'N/A')))}</td>
+                <td>{html_mod.escape(str(comp_psi.get('fcp_display', 'N/A')))}</td>
+                <td>{html_mod.escape(str(comp_psi.get('cls_display', 'N/A')))}</td>
+              </tr>
+            </tbody>
+          </table>
+          <div style="background:#fffbeb;border:1px solid #fcd34d;border-left:4px solid #d97706;border-radius:4px;padding:9px 12px;font-size:8.5pt;color:#92400e;">
+            <strong>Mobile Bounce Impact:</strong> {html_mod.escape(psi.get('warning', ''))}
+          </div>
+        </div>"""
+
+    # ── Feature #6: NAP Consistency & Citation Health ────────────────────────
+    nap = ctx.get("nap_check", {}) or {}
+    nap_section = ""
+    if nap:
+        dir_rows = "".join(
+            f"<tr><td><strong>{html_mod.escape(d.get('directory', ''))}</strong></td>"
+            f"<td>{html_mod.escape(d.get('status', ''))}</td>"
+            f"<td style='font-size:8.5pt'>{html_mod.escape(d.get('note', ''))}</td></tr>"
+            for d in nap.get("directories", [])
+        )
+        nap_section = f"""
+        <div class="no-break" style="margin-top:14px;margin-bottom:14px;">
+          <h3 style="margin-bottom:6px;color:#1e3a8a;font-size:11pt">NAP Consistency &amp; Directory Citation Health</h3>
+          <p style="font-size:8.5pt;color:#334155;margin-bottom:8px">
+            <strong>GBP Reference:</strong> {html_mod.escape(str(nap.get('gbp_name', '')))} &bull;
+            {html_mod.escape(str(nap.get('gbp_phone', '')))} &bull;
+            {html_mod.escape(str(nap.get('gbp_address', '')))}<br>
+            <strong>Website Phone vs. GBP:</strong> {html_mod.escape(str(nap.get('website_phone_status', '')))}
+          </p>
+          <table>
+            <thead>
+              <tr><th>Directory</th><th>Status</th><th>Finding</th></tr>
+            </thead>
+            <tbody>{dir_rows}</tbody>
+          </table>
+          <p style="font-size:8.5pt;color:#475569">{html_mod.escape(nap.get('summary', ''))}</p>
+        </div>"""
 
     return f"""<!DOCTYPE html>
 <html lang="en">
@@ -503,16 +606,17 @@ def _build_html(ctx: dict[str, Any]) -> str:
     <h2>Google Business Profile, Reviews &amp; Local Proximity</h2>
   </div>
 
-  <h3 style="margin-bottom:6px;color:#1e3a8a;font-size:11pt">GBP Category Audit (Primary vs. Secondary Categories)</h3>
+  <h3 style="margin-bottom:6px;color:#1e3a8a;font-size:11pt">GBP Category &amp; Attribute Audit</h3>
   <table>
     <thead>
-      <tr><th>Business</th><th>Primary Category</th><th>Secondary Categories</th></tr>
+      <tr><th>Business</th><th>Primary Category</th><th>Secondary Categories</th><th>GBP Attributes</th></tr>
     </thead>
     <tbody>
       <tr style="background:#eff6ff">
         <td><strong>{html_mod.escape(ctx['business_name'])} (You)</strong></td>
         <td><strong>{html_mod.escape(str(gbp_audit.get('client_primary', 'Not detected')))}</strong></td>
         <td style="font-size:8.5pt">{html_mod.escape(client_secs)}</td>
+        <td style="font-size:8pt">{html_mod.escape(client_attrs)}</td>
       </tr>
       {gbp_comp_rows}
     </tbody>
@@ -549,6 +653,10 @@ def _build_html(ctx: dict[str, Any]) -> str:
       <tr><td style="font-weight:600">Keyword Score</td><td>{pp_score} <span style="color:#64748b">(Target benchmark: {benchmark_score})</span></td></tr>
     </table>
   </div>
+
+  {pagespeed_section}
+
+  {nap_section}
 
   <h3 style="margin-bottom:8px;color:#1e3a8a;font-size:11pt">Gaps Holding Back Rankings &amp; Calls</h3>
   {gap_cards if gap_cards else '<p style="color:#065f46;font-weight:600">No critical gaps found.</p>'}

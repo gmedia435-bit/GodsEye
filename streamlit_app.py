@@ -430,25 +430,29 @@ if st.session_state.get("audit_done"):
                 })
             st.dataframe(pd.DataFrame(b_data), use_container_width=True, hide_index=True)
 
-        # ── GBP Categories, Review Keywords & 3x3 Geo-Grid ──────────────────
+        # ── GBP Categories & Attributes, Review Keywords & 3x3 Geo-Grid ─────
         gbp_audit = stage_a.get("gbp_audit", {})
         if gbp_audit:
             st.markdown("<br>", unsafe_allow_html=True)
-            st.markdown("#### Google Business Profile Category Audit")
+            st.markdown("#### Google Business Profile Category & Attribute Audit")
             gbp_rows = [{
                 "Business": f"{inp['business_name']} (You)",
                 "Primary Category": gbp_audit.get("client_primary", "Not detected"),
                 "Secondary Categories": ", ".join(gbp_audit.get("client_secondary", [])) or "None detected",
+                "GBP Attributes": ", ".join(gbp_audit.get("client_attributes", [])) or "None detected",
             }]
             for gc in gbp_audit.get("competitors", []):
                 gbp_rows.append({
                     "Business": f"#{gc.get('rank', '?')} {gc.get('business_name', '')}",
                     "Primary Category": gc.get("primary_category", "N/A"),
                     "Secondary Categories": ", ".join(gc.get("secondary_categories", [])) or "None listed",
+                    "GBP Attributes": ", ".join(gc.get("attributes", [])) or "None listed",
                 })
             st.dataframe(pd.DataFrame(gbp_rows), use_container_width=True, hide_index=True)
             if gbp_audit.get("recommendation"):
                 st.info(gbp_audit["recommendation"])
+            if gbp_audit.get("missing_attributes"):
+                st.caption(f"**Missing GBP Attributes to Enable:** {', '.join(gbp_audit['missing_attributes'])}")
 
         rev_insights = stage_a.get("review_insights", {})
         if rev_insights:
@@ -496,6 +500,41 @@ if st.session_state.get("audit_done"):
                     f"</div>",
                     unsafe_allow_html=True,
                 )
+            st.divider()
+
+        psi = stage_a.get("pagespeed", {})
+        if psi:
+            c_psi = psi.get("client", {})
+            comp_psi = psi.get("top_competitor", {})
+            st.markdown("#### Mobile Page Speed & Core Web Vitals")
+            psi_rows = [
+                {
+                    "Site": f"{inp['business_name']} (You)",
+                    "Mobile Score": f"{c_psi.get('performance_score', 'N/A')}/100" if c_psi.get("performance_score") is not None else "N/A",
+                    "LCP (Main Load)": c_psi.get("lcp_display", "N/A"),
+                    "FCP": c_psi.get("fcp_display", "N/A"),
+                    "CLS": c_psi.get("cls_display", "N/A"),
+                },
+                {
+                    "Site": comp_psi.get("business_name", "Top Competitor"),
+                    "Mobile Score": f"{comp_psi.get('performance_score', 'N/A')}/100" if comp_psi.get("performance_score") is not None else "N/A",
+                    "LCP (Main Load)": comp_psi.get("lcp_display", "N/A"),
+                    "FCP": comp_psi.get("fcp_display", "N/A"),
+                    "CLS": comp_psi.get("cls_display", "N/A"),
+                },
+            ]
+            st.dataframe(pd.DataFrame(psi_rows), use_container_width=True, hide_index=True)
+            if psi.get("warning"):
+                st.warning(psi["warning"])
+
+        nap = stage_a.get("nap_check", {})
+        if nap:
+            st.markdown("#### NAP Consistency & Directory Citations")
+            st.caption(f"Website Phone vs. GBP: {nap.get('website_phone_status', 'N/A')}")
+            if nap.get("directories"):
+                st.dataframe(pd.DataFrame(nap["directories"]), use_container_width=True, hide_index=True)
+            if nap.get("summary"):
+                st.info(nap["summary"])
             st.divider()
 
         st.markdown("#### Opportunities to Outrank Competitors & Capture More Calls")

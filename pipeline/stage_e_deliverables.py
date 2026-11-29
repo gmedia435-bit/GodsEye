@@ -23,6 +23,8 @@ from tools.llm_copy import (
 )
 from tools.review_analysis import analyze_reviews
 from tools.geo_grid import run_geo_grid
+from tools.pagespeed import audit_mobile_pagespeed
+from tools.nap_check import check_nap_consistency
 from tools.opportunity_brief import generate_opportunity_brief
 from tools.render_report import render_report
 import config
@@ -134,12 +136,13 @@ def run_stage_e(
     loc_path.write_text(loc_md, encoding="utf-8")
     print(f"     Location page blueprint saved: {loc_path}")
 
-    print("  -> Running review keyword extraction, geo-grid scan & opportunity brief...")
+    print("  -> Running review extraction, geo-grid, mobile PageSpeed, NAP check & opportunity brief...")
     competitors = stage_a.get("competitors", [])
     client_gbp = stage_a.get("client_gbp", {})
     gbp_audit = stage_a.get("gbp_audit", {})
+    prospect_page = stage_c.get("prospect_page", {})
 
-    with ThreadPoolExecutor(max_workers=2) as pool:
+    with ThreadPoolExecutor(max_workers=4) as pool:
         fut_rev = pool.submit(
             analyze_reviews,
             competitors,
@@ -159,8 +162,23 @@ def run_stage_e(
             2.0,
             enable_geo_grid,
         )
+        fut_psi = pool.submit(
+            audit_mobile_pagespeed,
+            website_url or "",
+            competitors,
+        )
+        fut_nap = pool.submit(
+            check_nap_consistency,
+            business_name,
+            target_city,
+            state_or_region,
+            client_gbp,
+            prospect_page,
+        )
         review_insights = fut_rev.result()
         geo_grid = fut_grid.result()
+        pagespeed = fut_psi.result()
+        nap_check = fut_nap.result()
 
     opportunity_brief = generate_opportunity_brief(
         business_name=business_name,
@@ -177,6 +195,8 @@ def run_stage_e(
     # Attach to stage_a so UI consumers (e.g. Streamlit) can inspect them
     stage_a["review_insights"] = review_insights
     stage_a["geo_grid"] = geo_grid
+    stage_a["pagespeed"] = pagespeed
+    stage_a["nap_check"] = nap_check
     stage_a["opportunity_brief"] = opportunity_brief
 
     print("  -> Rendering audit report...")
@@ -199,6 +219,8 @@ def run_stage_e(
         gbp_audit=gbp_audit,
         review_insights=review_insights,
         geo_grid=geo_grid,
+        pagespeed=pagespeed,
+        nap_check=nap_check,
         opportunity_brief=opportunity_brief,
     )
 
