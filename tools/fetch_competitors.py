@@ -32,44 +32,79 @@ def fetch_competitors(
     primary_service: str,
     target_city: str,
     state_or_region: str,
+    client_coords: dict[str, float] | None = None,
 ) -> dict[str, Any]:
     """
     Returns a dict with:
       - competitors: list of up to 3 competitor dicts
       - mock: bool (True only if all live providers fail and fallback is used)
-      - source: "serpapi" | "serper" | "duckduckgo" | "fallback"
+      - source: "serpapi_local" | "serpapi_city" | "serper" | "duckduckgo" | "fallback"
       - query: search query used
+      - discovery_mode: "proximity" (pinned to client coords) or "city" (city-wide fallback)
+
+    Priority:
+      1. SerpApi Google Maps pinned to client_coords (ll= param) — most accurate
+      2. SerpApi Google Maps city-wide (original behaviour, no ll=)
+      3. Serper.dev city-wide
+      4. DuckDuckGo HTML scrape
+      5. Dynamic sample fallback
     """
     if config.MOCK_MODE:
         return _dynamic_fallback(primary_service, target_city, state_or_region)
 
-    # 1. Try SerpApi (Google Maps Engine)
-    if config.SERPAPI_KEY:
+    has_coords = bool(
+        client_coords
+        and client_coords.get("latitude")
+        and client_coords.get("longitude")
+    )
+
+    # 1. SerpApi — proximity-pinned (best)
+    if config.SERPAPI_KEY and has_coords:
         try:
-            res = _live_serpapi(primary_service, target_city, state_or_region)
+            res = _live_serpapi(
+                primary_service, target_city, state_or_region,
+                coords=client_coords,
+            )
             if res.get("competitors"):
+                res["discovery_mode"] = "proximity"
+                print(f"  → Competitor search pinned to client GBP coordinates "
+                      f"({client_coords['latitude']:.5f}, {client_coords['longitude']:.5f})")
                 return res
         except Exception as e:
-            print(f"  [!] SerpApi error or quota exhausted ({e}), trying next provider...")
+            print(f"  [!] SerpApi proximity search failed ({e}), falling back to city-wide...")
 
-    # 2. Try Serper.dev
+    # 2. SerpApi — city-wide fallback
+    if config.SERPAPI_KEY:
+        try:
+            res = _live_serpapi(primary_service, target_city, state_or_region, coords=None)
+            if res.get("competitors"):
+                res["discovery_mode"] = "city"
+                return res
+        except Exception as e:
+            print(f"  [!] SerpApi city-wide error ({e}), trying next provider...")
+
+    # 3. Serper.dev
     if config.SERPER_API_KEY:
         try:
             res = _live_serper(primary_service, target_city, state_or_region)
             if res.get("competitors"):
+                res["discovery_mode"] = "city"
                 return res
         except Exception as e:
-            print(f"  [!] Serper API error or quota exhausted ({e}), trying next provider...")
+            print(f"  [!] Serper API error ({e}), trying DuckDuckGo...")
 
-    # 3. Free live web discovery (DuckDuckGo HTML)
+    # 4. DuckDuckGo HTML
     try:
         res = _live_duckduckgo(primary_service, target_city, state_or_region)
         if res.get("competitors"):
+            res["discovery_mode"] = "city"
             return res
     except Exception as e:
         print(f"  [!] Live search error ({e}), using sample fallback...")
 
-    return _dynamic_fallback(primary_service, target_city, state_or_region)
+    res = _dynamic_fallback(primary_service, target_city, state_or_region)
+    res["discovery_mode"] = "city"
+    return res
 
 
 def _extract_attributes(place: dict[str, Any]) -> list[str]:
@@ -90,16 +125,32 @@ def _extract_attributes(place: dict[str, Any]) -> list[str]:
     return list(dict.fromkeys(attrs))
 
 
-def _live_serpapi(service: str, city: str, state: str) -> dict[str, Any]:
-    """Fetch top competitors from SerpApi Google Maps Engine."""
+def _live_serpapi(
+    service: str,
+    city: str,
+    state: str,
+    coords: dict[str, float] | None = None,
+) -> dict[str, Any]:
+    """
+    Fetch top competitors from SerpApi Google Maps Engine.
+    When coords are provided the search is pinned to the client's street-level
+    location via the `ll` parameter (most accurate for neighbourhood competition).
+    When coords are None it falls back to a city-wide query (original behaviour).
+    """
     query = f"{service} {city} {state}"
-    params = {
+    params: dict[str, str] = {
         "engine": "google_maps",
         "q": query,
         "api_key": config.SERPAPI_KEY,
         "hl": "en",
         "gl": "us",
     }
+
+    source_label = "serpapi_city"
+    if coords and coords.get("latitude") and coords.get("longitude"):
+        # Zoom 13 ≈ neighbourhood level (~2-mile radius) — same as the geo-grid default
+        params["ll"] = f"@{coords['latitude']:.6f},{coords['longitude']:.6f},13z"
+        source_label = "serpapi_local"
 
     with httpx.Client(timeout=20) as client:
         resp = client.get(config.SERPAPI_ENDPOINT, params=params)
@@ -136,7 +187,7 @@ def _live_serpapi(service: str, city: str, state: str) -> dict[str, Any]:
     return {
         "competitors": competitors,
         "mock": False,
-        "source": "serpapi",
+        "source": source_label,
         "query": query,
     }
 
