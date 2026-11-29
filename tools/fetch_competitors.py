@@ -24,6 +24,7 @@ SKIP_DOMAINS = (
     "mapquest.com", "nextdoor.com", "porch.com", "expertise.com",
     "google.com", "duckduckgo.com", "wikipedia.org", "reddit.com",
     "youtube.com", "houzz.com", "birdeye.com", "chamberofcommerce.com",
+    "consumeraffairs.com", "forbes.com", "usnews.com", "angieslist.com",
 )
 
 
