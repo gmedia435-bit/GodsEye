@@ -22,6 +22,16 @@ def _int(val: str | None, default: int = 0) -> int:
 # ── Mock Mode ────────────────────────────────────────────────────────────────
 # Auto-enable mock mode if SERPER_API_KEY is absent (so the engine is always
 # runnable with zero config).
+# ── Try reading from Streamlit Secrets if running on Streamlit Cloud ─────────
+try:
+    import streamlit as _st
+    if hasattr(_st, "secrets"):
+        for _k in ("SERPAPI_KEY", "SERPER_API_KEY", "GROQ_API_KEY", "GROQ_MODEL"):
+            if _k in _st.secrets and not os.getenv(_k):
+                os.environ[_k] = str(_st.secrets[_k]).strip()
+except Exception:
+    pass
+
 _explicit_mock = os.getenv("MOCK_MODE")
 SERPAPI_KEY = os.getenv("SERPAPI_KEY", "").strip()
 SERPER_API_KEY = os.getenv("SERPER_API_KEY", "").strip()

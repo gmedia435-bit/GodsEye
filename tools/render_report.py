@@ -110,28 +110,43 @@ def render_report(
 
 
 def _fallback_browser_pdf(html_path: Path, pdf_path: Path) -> bool:
-    """Fallback PDF generation using Microsoft Edge or Google Chrome headless on Windows."""
+    """Fallback PDF generation using headless Chromium/Chrome/Edge (works cross-platform including Linux/Streamlit Cloud)."""
+    import shutil
+    import tempfile
     candidates = [
+        # Linux / Streamlit Cloud / Debian paths
+        shutil.which("chromium"),
+        shutil.which("chromium-browser"),
+        shutil.which("google-chrome"),
+        shutil.which("google-chrome-stable"),
+        "/usr/bin/chromium",
+        "/usr/bin/chromium-browser",
+        "/usr/bin/google-chrome",
+        # Windows paths
         r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
         r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
         r"C:\Program Files\Google\Chrome\Application\chrome.exe",
         r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
     ]
-    browser = next((p for p in candidates if Path(p).exists()), None)
+    browser = next((p for p in candidates if p and Path(p).exists()), None)
     if not browser:
-        print("  [!] No Edge/Chrome found for PDF fallback.")
+        print("  [!] No headless browser found for PDF fallback.")
         return False
 
+    temp_profile = Path(tempfile.gettempdir()) / "godseye_pdf_profile"
     try:
         cmd = [
-            browser,
-            "--headless=new",
+            str(browser),
+            "--headless",
             "--disable-gpu",
+            "--no-sandbox",
+            "--disable-dev-shm-usage",
             "--no-pdf-header-footer",
+            f"--user-data-dir={temp_profile.resolve()}",
             f"--print-to-pdf={pdf_path.resolve()}",
             html_path.resolve().as_uri(),
         ]
-        subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60)
+        subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=25)
         if pdf_path.exists() and pdf_path.stat().st_size > 0:
             print(f"  -> PDF saved (via headless browser): {pdf_path}")
             return True

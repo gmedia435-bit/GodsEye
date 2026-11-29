@@ -172,6 +172,20 @@ with st.sidebar:
     gbp_count = st.number_input("Number of GBP Locations", min_value=1, max_value=20, value=1, step=1)
     brand_name = st.text_input("Agency / Brand Name", value=config.BRAND_NAME or "GodsEye")
 
+    # ── Optional Keys Expander in Sidebar (if not using Streamlit Secrets) ──
+    with st.expander("API Keys (Optional)", expanded=not bool(config.SERPAPI_KEY or config.SERPER_API_KEY)):
+        st.caption("Leave blank if already saved in Secrets, or enter here:")
+        serpapi_input = st.text_input("SerpApi Key", type="password", value=os.environ.get("SERPAPI_KEY", ""))
+        groq_input = st.text_input("Groq Key", type="password", value=os.environ.get("GROQ_API_KEY", ""))
+        if serpapi_input:
+            os.environ["SERPAPI_KEY"] = serpapi_input
+            config.SERPAPI_KEY = serpapi_input
+            config.MOCK_MODE = False
+        if groq_input:
+            os.environ["GROQ_API_KEY"] = groq_input
+            config.GROQ_API_KEY = groq_input
+            config.LLM_ENABLED = True
+
     st.divider()
     run_btn = st.button(
         "Generate 5-Minute Audit Brief",
@@ -494,32 +508,36 @@ if st.session_state.get("audit_done"):
                 st.download_button(
                     "Download Executive PDF Brief",
                     data=pdf_path.read_bytes(),
-                    file_name="local_seo_audit_brief.pdf",
+                    file_name=f"{inp['business_name'].replace(' ', '_')}_SEO_Brief.pdf",
                     mime="application/pdf",
                     use_container_width=True,
                 )
             else:
-                st.warning("PDF generation fallback saved to HTML.")
+                st.info("Generating PDF... If unavailable, download the formatted HTML report or Markdown brief.")
 
         with d2:
             if html_path.exists():
                 st.download_button(
                     "Download HTML Audit Report",
                     data=html_path.read_bytes(),
-                    file_name="local_seo_audit_report.html",
+                    file_name=f"{inp['business_name'].replace(' ', '_')}_SEO_Report.html",
                     mime="text/html",
                     use_container_width=True,
                 )
+            else:
+                st.warning("HTML report not found.")
 
         with d3:
             if md_path.exists():
                 st.download_button(
                     "Download Markdown Summary",
                     data=md_path.read_bytes(),
-                    file_name="local_seo_audit_summary.md",
+                    file_name=f"{inp['business_name'].replace(' ', '_')}_SEO_Summary.md",
                     mime="text/markdown",
                     use_container_width=True,
                 )
+            else:
+                st.warning("Markdown summary not found.")
 
         st.divider()
         st.markdown("##### Technical Production Deliverables")
